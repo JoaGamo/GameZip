@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 # Import the actual module from main.py
 import importlib.util
-spec = importlib.util.spec_from_file_location('main', '/home/joaco/VisualCode/GameZip/main.py')
+spec = importlib.util.spec_from_file_location('main', str(Path(__file__).parent.parent / 'main.py'))
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 GameProcessor = mod.GameProcessor
