@@ -329,7 +329,7 @@ class RARHandler:
             parts = [part_number(n) for n in names if part_number(n) is not None]
             # Prefer groups with a plain main .rar; tie-break by lowest base name
             score = (0 if has_main else 1, base)
-            if best_group is None or score < best_group:
+            if best_group is None or score < best_group[0]:
                 best_group = (score, base, files, has_main, min(parts) if parts else None)
         
         if not best_group:
