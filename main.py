@@ -313,7 +313,7 @@ class RARHandler:
             name = file_path.name.lower()
             if not (name.endswith('.rar') or re.match(r'.*\.[r-z]\d{2}$', name)):
                 continue
-            base = re.sub(r'\.(part\d+)?\.(rar|[r-z]\d{2})$', '', name)
+            base = re.sub(r'(\.part\d+)?\.(rar|[r-z]\d{2})$', '', name)
             groups.setdefault(base, []).append(file_path)
         
         # Helper predicates
