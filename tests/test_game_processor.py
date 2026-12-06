@@ -179,3 +179,14 @@ def test_find_rar_files_multi_part(temp_dir):
     main_rar, all_rars = handler.find_rar_files(temp_dir)
     assert main_rar == temp_dir / "testgame.rar"
     assert len(all_rars) == 101
+
+def test_find_rar_files_old_style_no_rar(temp_dir):
+    """Old split (.r00 first, no .rar): main must be .r00, not a random volume."""
+    from main import RARHandler
+    handler = RARHandler(password_list=[])
+    for i in range(100):
+        (temp_dir / f"testgame.r{i:02d}").touch()
+    main_rar, all_rars = handler.find_rar_files(temp_dir)
+    assert main_rar == temp_dir / "testgame.r00"
+    assert len(all_rars) == 100
+    assert all_rars[0] == main_rar
