@@ -169,12 +169,13 @@ def test_process_result_truthiness():
     assert success.archive_path == Path('/tmp/x.7z')
 
 def test_find_rar_files_multi_part(temp_dir):
-    """Test RAR volumes finding on multiple RAR files with 99 parts."""
+    """Test RAR volumes finding on multiple RAR files with 99 parts (.r00 - .r99)."""
     from main import RARHandler
     handler = RARHandler(password_list=[])
-    for i in range(1, 100):
-        part_name = f"testgame.part{i:02d}.rar"
+    (temp_dir / "testgame.rar").touch()
+    for i in range(100):
+        part_name = f"testgame.r{i:02d}"
         (temp_dir / part_name).touch()
     main_rar, all_rars = handler.find_rar_files(temp_dir)
-    assert main_rar == temp_dir / "testgame.part01.rar"
-    assert len(all_rars) == 99
+    assert main_rar == temp_dir / "testgame.rar"
+    assert len(all_rars) == 101
