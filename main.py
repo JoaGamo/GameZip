@@ -342,9 +342,16 @@ class RARHandler:
             main_rar = main_candidates[0]
         else:
             part_candidates = [(f, part_number(f.name.lower())) for f in selected_files if part_number(f.name.lower()) is not None]
+            letter_candidates = [(f, letter_volume(f.name.lower())) for f in selected_files if letter_volume(f.name.lower()) is not None]
             if part_candidates:
                 part_candidates.sort(key=lambda x: x[1])
                 main_rar = part_candidates[0][0]
+            elif letter_candidates:
+                # Old-style split without a .rar first volume: .r00 is volume 1.
+                # Pick the lowest letter volume, not an arbitrary file.
+                assert all(v is not None for _, v in letter_candidates)
+                letter_candidates.sort(key=lambda x: (x[1][0], x[1][1]))  # type: ignore[operator]
+                main_rar = letter_candidates[0][0]
             else:
                 main_rar = selected_files[0]
         
