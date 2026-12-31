@@ -13,6 +13,7 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location('main', str(Path(__file__).parent.parent / 'main.py'))
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+sys.modules['main'] = mod
 GameProcessor = mod.GameProcessor
 Config = mod.Config
 IGDBClient = mod.IGDBClient
@@ -54,6 +55,11 @@ def test_plain_file_case(mock_igdb, temp_dir):
         rating_count: int = 0
         igdb_id: Optional[int] = None
         cover_url: Optional[str] = None
+        summary: Optional[str] = None
+        genres: list = None
+        rating: Optional[int] = None
+        video_id: Optional[str] = None
+        screenshot_id: Optional[str] = None
 
     mock_game = MockGameInfo(name='Minecraft', release_year=2020, rating_count=100, igdb_id=1)
     mock_igdb.return_value = mock_game
@@ -98,6 +104,11 @@ def test_rar_case(mock_igdb, temp_dir):
         rating_count: int = 0
         igdb_id: Optional[int] = None
         cover_url: Optional[str] = None
+        summary: Optional[str] = None
+        genres: list = None
+        rating: Optional[int] = None
+        video_id: Optional[str] = None
+        screenshot_id: Optional[str] = None
 
     mock_game = MockGameInfo(name='GameTitle', release_year=2020, rating_count=100, igdb_id=1)
     mock_igdb.return_value = mock_game

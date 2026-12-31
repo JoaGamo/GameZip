@@ -15,7 +15,7 @@ import argparse
 import datetime
 import subprocess
 from typing import Optional, Tuple, Dict, List, Any
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import rarfile
@@ -28,11 +28,19 @@ from discord_notifier import notify_game_processed
 
 class ProcessResult(int):
     """Subclass of int preserving truthiness while carrying metadata."""
-    def __new__(cls, value: int, *, game_name: str = "", archive_path: Optional[Path] = None, cover_url: Optional[str] = None):
+    def __new__(cls, value: int, *, game_name: str = "", archive_path: Optional[Path] = None, cover_url: Optional[str] = None,
+                summary: Optional[str] = None, genres: Optional[List[str]] = None, 
+                rating: Optional[int] = None, video_id: Optional[str] = None, 
+                screenshot_id: Optional[str] = None):
         obj = int.__new__(cls, value)
         obj.game_name = game_name
         obj.archive_path = archive_path
         obj.cover_url = cover_url
+        obj.summary = summary
+        obj.genres = genres or []
+        obj.rating = rating
+        obj.video_id = video_id
+        obj.screenshot_id = screenshot_id
         return obj
 
 
@@ -87,6 +95,11 @@ class GameInfo:
     rating_count: int = 0
     igdb_id: Optional[int] = None
     cover_url: Optional[str] = None
+    summary: Optional[str] = None
+    genres: List[str] = field(default_factory=list)
+    rating: Optional[int] = None
+    video_id: Optional[str] = None
+    screenshot_id: Optional[str] = None
 
 
 # ========================= Utilities =========================
@@ -260,34 +273,84 @@ class IGDBClient:
             # Add small bonus for popularity
             rating_count = game.get('total_rating_count', 0)
             score += min(rating_count / 100, 50)  # Max 50 point bonus
-            
+
             scored_games.append((score, game))
-        
+
         # Sort by score and get the best match
         scored_games.sort(key=lambda x: x[0], reverse=True)
-        
+
         if scored_games and scored_games[0][0] > 0:
             best_game = scored_games[0][1]
-            
+
             # Parse release date
             release_year = None
             if 'first_release_date' in best_game:
                 release_year = datetime.datetime.fromtimestamp(
                     best_game['first_release_date']
                 ).year
-            
-            cover = best_game.get('cover')
-            image_id = cover.get('image_id') if isinstance(cover, dict) else None
-            cover_url = f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else None
-            
+
+            # Fetch additional data in a single query
+            cover_url = None
+            summary = None
+            genres = []
+            rating = None
+            video_id = None
+            screenshot_id = None
+
+            headers = {
+                'Client-ID': self.client_id,
+                'Authorization': f'Bearer {self._get_access_token()}',
+                'Accept': 'application/json'
+            }
+            query = f'''
+                fields
+                    summary,
+                    screenshots.image_id,
+                    genres.name,
+                    aggregated_rating,
+                    videos.video_id,
+                    cover.image_id
+                ;
+                where id = {best_game['id']};
+            '''
+            try:
+                response = requests.post(
+                    f"{self.BASE_URL}/games",
+                    headers=headers,
+                    data=query,
+                    timeout=10
+                )
+                response.raise_for_status()
+                data = response.json()
+                if isinstance(data, list) and data:
+                    extra = data[0]
+                    summary = extra.get('summary')
+                    genres = [g.get('name') for g in (extra.get('genres') or []) if isinstance(g, dict) and g.get('name')]
+                    rating_value = extra.get('aggregated_rating')
+                    rating = round(rating_value) if rating_value is not None else None
+                    videos = extra.get('videos') or []
+                    video_id = videos[0].get('video_id') if isinstance(videos, list) and videos and isinstance(videos[0], dict) else None
+                    screenshots = extra.get('screenshots') or []
+                    screenshot_id = screenshots[0].get('image_id') if isinstance(screenshots, list) and screenshots and isinstance(screenshots[0], dict) else None
+                    cover = extra.get('cover')
+                    image_id = cover.get('image_id') if isinstance(cover, dict) else None
+                    cover_url = f"https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg" if image_id else None
+            except requests.RequestException as e:
+                self.logger.error(f"IGDB cover fetch error: {e}")
+
             return GameInfo(
                 name=best_game['name'],
                 release_year=release_year,
                 rating_count=best_game.get('total_rating_count', 0),
                 igdb_id=best_game.get('id'),
-                cover_url=cover_url
+                cover_url=cover_url,
+                summary=summary,
+                genres=genres,
+                rating=rating,
+                video_id=video_id,
+                screenshot_id=screenshot_id
             )
-        
+
         return None
 
 # ========================= RAR Handler =========================
@@ -549,9 +612,6 @@ class GameProcessor:
                     f"[{game_info.rating_count} ratings]"
                 )
                 return game_info
-                return game_info
-                return game_info
-                return game_info
             self.logger.warning(
                 f"Game '{game_info.name}' failed popularity filter: "
                 f"{game_info.rating_count} ratings "
@@ -604,7 +664,12 @@ class GameProcessor:
             1,
             game_name=game_info.name,
             archive_path=archive_path,
-            cover_url=game_info.cover_url
+            cover_url=game_info.cover_url,
+            summary=game_info.summary,
+            genres=game_info.genres,
+            rating=game_info.rating,
+            video_id=game_info.video_id,
+            screenshot_id=game_info.screenshot_id
         )
 
 
@@ -665,7 +730,7 @@ def main():
             logger.info(f"✓ Processing completed successfully ({size_gb:.2f} GB)")
             webhook_url = os.getenv('DISCORD_WEBHOOK_URL')
             if webhook_url:
-                notify_game_processed(webhook_url, result.game_name, size_gb, result.cover_url)
+                notify_game_processed(webhook_url, result.game_name, size_gb, result)
             return 0
         else:
             logger.error("✗ Processing failed")
