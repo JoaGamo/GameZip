@@ -13,8 +13,8 @@ def notify_game_processed(webhook_url: str, game_name: str, size_gb: float, game
     """
     # Build description from summary, truncated to ~200 chars
     description = None
-    if game_info and game_info.summary:
-        summary = game_info.summary
+    summary = getattr(game_info, 'summary', None) if game_info else None
+    if summary:
         # Truncate at ~200 chars, respecting word boundaries
         if len(summary) > 200:
             truncated = summary[:200]
@@ -27,33 +27,35 @@ def notify_game_processed(webhook_url: str, game_name: str, size_gb: float, game
             description = summary
 
     # Build thumbnail (always cover)
-    thumbnail_url = None
-    if game_info and game_info.cover_url:
-        thumbnail_url = game_info.cover_url
+    cover_url = getattr(game_info, 'cover_url', None) if game_info else None
+    thumbnail_url = cover_url
 
     # Build image (first screenshot, fallback to cover)
     image_url = None
     if game_info:
-        if game_info.screenshot_id:
-            image_url = f"https://images.igdb.com/igdb/image/upload/t_screenshot_med/{game_info.screenshot_id}.jpg"
-        elif game_info.cover_url:
-            image_url = game_info.cover_url
+        screenshot_id = getattr(game_info, 'screenshot_id', None)
+        if screenshot_id:
+            image_url = f"https://images.igdb.com/igdb/image/upload/t_screenshot_med/{screenshot_id}.jpg"
+        elif cover_url:
+            image_url = cover_url
 
     # Build genres string (max 3, comma-separated)
     genres_str = None
-    if game_info and game_info.genres:
-        genres_list = game_info.genres[:3]
-        genres_str = ", ".join(genres_list)
+    genres = getattr(game_info, 'genres', None) if game_info else None
+    if genres:
+        genres_str = ", ".join(genres[:3])
 
     # Build rating string
     rating_str = None
-    if game_info and game_info.rating is not None:
-        rating_str = f"{game_info.rating}/100"
+    rating = getattr(game_info, 'rating', None) if game_info else None
+    if rating is not None:
+        rating_str = f"{rating}/100"
 
     # Build trailer string
     trailer_str = None
-    if game_info and game_info.video_id:
-        trailer_str = f"[See trailer](https://www.youtube.com/watch?v={game_info.video_id})"
+    video_id = getattr(game_info, 'video_id', None) if game_info else None
+    if video_id:
+        trailer_str = f"[Ver tráiler](https://www.youtube.com/watch?v={video_id})"
 
     # Build fields
     fields = [
@@ -65,9 +67,9 @@ def notify_game_processed(webhook_url: str, game_name: str, size_gb: float, game
         fields.append({"name": "Genres", "value": genres_str, "inline": True})
     if rating_str:
         fields.append({"name": "Rating", "value": rating_str, "inline": True})
-    if game_info and game_info.release_year is not None:
-        release_text = str(game_info.release_year)
-        fields.append({"name": "Release", "value": release_text, "inline": True})
+    release_year = getattr(game_info, 'release_year', None) if game_info else None
+    if release_year is not None:
+        fields.append({"name": "Release", "value": str(release_year), "inline": True})
     if trailer_str:
         fields.append({"name": "Trailer", "value": trailer_str, "inline": False})
 

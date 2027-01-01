@@ -29,9 +29,9 @@ from discord_notifier import notify_game_processed
 class ProcessResult(int):
     """Subclass of int preserving truthiness while carrying metadata."""
     def __new__(cls, value: int, *, game_name: str = "", archive_path: Optional[Path] = None, cover_url: Optional[str] = None,
-                summary: Optional[str] = None, genres: Optional[List[str]] = None, 
-                rating: Optional[int] = None, video_id: Optional[str] = None, 
-                screenshot_id: Optional[str] = None):
+                summary: Optional[str] = None, genres: Optional[List[str]] = None,
+                rating: Optional[int] = None, video_id: Optional[str] = None,
+                screenshot_id: Optional[str] = None, release_year: Optional[int] = None):
         obj = int.__new__(cls, value)
         obj.game_name = game_name
         obj.archive_path = archive_path
@@ -41,6 +41,7 @@ class ProcessResult(int):
         obj.rating = rating
         obj.video_id = video_id
         obj.screenshot_id = screenshot_id
+        obj.release_year = release_year
         return obj
 
 
@@ -669,7 +670,8 @@ class GameProcessor:
             genres=game_info.genres,
             rating=game_info.rating,
             video_id=game_info.video_id,
-            screenshot_id=game_info.screenshot_id
+            screenshot_id=game_info.screenshot_id,
+            release_year=game_info.release_year
         )
 
 
